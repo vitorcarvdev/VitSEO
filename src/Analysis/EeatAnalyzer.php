@@ -68,7 +68,8 @@ final class EeatAnalyzer
                 'Nenhum CNPJ no formato 00.000.000/0000-00 foi encontrado no texto visível.',
                 'A ausência de CNPJ publicado não é tratada como requisito de ranking.',
                 null,
-                'eeat'
+                'eeat',
+                false
             );
         }
 

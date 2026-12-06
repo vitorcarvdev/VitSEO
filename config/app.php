@@ -20,4 +20,16 @@ return [
     'css_files' => 2,
     'css_max_bytes' => 200000,
     'ca_bundle' => __DIR__ . '/cacert.pem',
+    // PageSpeed Insights: a chave é gratuita (Google Cloud Console > API PageSpeed Insights).
+    // Sem chave a cota compartilhada costuma estourar (HTTP 429). Defina VITSEO_PAGESPEED_KEY no servidor.
+    'pagespeed_key' => (string) (getenv('VITSEO_PAGESPEED_KEY') ?: ''),
+    'pagespeed_timeout' => 75,
+    'pagespeed_max_bytes' => 8000000,
+    // Varredura pelo sitemap
+    'crawl_limit' => 60,
+    'crawl_batch' => 8,
+    'crawl_timeout' => 10,
+    'crawl_max_bytes' => 1500000,
+    'crawl_budget_seconds' => 90,
+    'crawl_link_checks' => 30,
 ];

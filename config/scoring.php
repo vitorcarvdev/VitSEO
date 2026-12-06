@@ -11,6 +11,11 @@ declare(strict_types=1);
 return [
     'start' => 10.0,
     'recommendation_cap' => 1.0,
+    // Teto de desconto por categoria para problemas comprovados (listas longas não zeram a nota).
+    'category_caps' => [
+        'velocidade' => 3.0,
+        'site' => 3.0,
+    ],
     'weights' => [
         'comprovado' => [
             'critico' => 1.5,

@@ -7,6 +7,7 @@ namespace VitSeo\Analysis;
 use VitSeo\Http\FetchResult;
 use VitSeo\Support\HtmlParser;
 use VitSeo\Support\JsonLd;
+use VitSeo\Support\Rules;
 use VitSeo\Support\Text;
 use VitSeo\Support\UrlHelper;
 
@@ -40,14 +41,16 @@ final class SeoAnalyzer
                 'Defina um title que descreva esta página.',
                 'seo'
             );
-        } elseif (mb_strlen($title) < 15 || mb_strlen($title) > 70) {
+        } elseif (mb_strlen($title) < Rules::get('title.min', 30) || mb_strlen($title) > Rules::get('title.max', 65)) {
+            $titleMin = (int) Rules::get('title.min', 30);
+            $titleMax = (int) Rules::get('title.max', 65);
             $findings[] = new Finding(
                 'Comprimento do title fora da faixa usual',
                 'melhoria',
                 'recomendacao',
                 'Title com ' . mb_strlen($title) . ' caracteres: ' . Text::excerpt($title, 180),
-                'Faixas comuns de referência ficam perto de 50–60 caracteres, mas isso não é uma regra absoluta.',
-                'Revise se o title descreve a página com clareza no tamanho em que costuma aparecer.',
+                'Títulos entre ' . $titleMin . ' e ' . $titleMax . ' caracteres não são contados como erro; acima disso o Google tende a cortar o final no resultado da busca, e abaixo disso o título costuma ser vago. Não é uma regra absoluta.',
+                'Ajuste o title para ficar entre ' . $titleMin . ' e ' . $titleMax . ' caracteres, descrevendo a página com clareza.',
                 'seo'
             );
         }
@@ -74,14 +77,16 @@ final class SeoAnalyzer
                     'Revise se a description descreve de fato esta página.',
                     'seo'
                 );
-            } elseif (mb_strlen($description) < 40 || mb_strlen($description) > 200) {
+            } elseif (mb_strlen($description) < Rules::get('description.min', 50) || mb_strlen($description) > Rules::get('description.max', 170)) {
+                $descMin = (int) Rules::get('description.min', 50);
+                $descMax = (int) Rules::get('description.max', 170);
                 $findings[] = new Finding(
                     'Comprimento da meta description fora da faixa usual',
                     'melhoria',
                     'recomendacao',
                     'Description com ' . mb_strlen($description) . ' caracteres.',
-                    'Uma referência comum fica entre 120 e 160 caracteres, sem ser um limite oficial.',
-                    null,
+                    'Descrições entre ' . $descMin . ' e ' . $descMax . ' caracteres não são contadas como erro; não é um limite oficial.',
+                    'Reescreva a meta description para ficar entre ' . $descMin . ' e ' . $descMax . ' caracteres, mantendo-a específica desta página.',
                     'seo'
                 );
             }
@@ -118,7 +123,7 @@ final class SeoAnalyzer
                     'comprovado',
                     'Há um H1 sem texto visível.',
                     'O elemento existe, mas não tem texto coletável.',
-                    null,
+                    'Inclua no H1 o texto que identifica o assunto principal da página.',
                     'seo'
                 );
                 break;
@@ -133,7 +138,7 @@ final class SeoAnalyzer
                 'recomendacao',
                 $skip,
                 'A ordem dos headings pula um nível. Isso pode dificultar a leitura da estrutura, sem ser um erro absoluto.',
-                null,
+                'Ajuste os níveis de heading para não pular níveis, sem mudar o visual (use CSS para o estilo).',
                 'seo'
             );
         }
@@ -168,7 +173,8 @@ final class SeoAnalyzer
                     'URL analisada: ' . $fetch->finalUrl . ' · Canonical: ' . $canonical,
                     'O canonical declarado é diferente da URL analisada. Isso pode ser intencional.',
                     'Confira se a URL preferida está correta.',
-                    'seo'
+                    'seo',
+                    false
                 );
             }
         }
@@ -215,7 +221,7 @@ final class SeoAnalyzer
                 'informativo',
                 'Nenhum script application/ld+json foi encontrado.',
                 'A ausência de JSON-LD não comprova perda de ranking ou de visibilidade.',
-                null,
+                'Adicione um bloco JSON-LD (schema.org) adequado ao tipo do site, apenas com dados reais já presentes na página (ex.: Organization, LocalBusiness, WebSite).',
                 'seo'
             );
         }
@@ -235,7 +241,7 @@ final class SeoAnalyzer
                 'recomendacao',
                 'Não declarados: ' . implode(', ', $missingOg) . '.',
                 'Faltam propriedades Open Graph usuais. Isso afeta a pré-visualização em algumas redes, não o ranking por si só.',
-                null,
+                'Declare no head as meta tags Open Graph ausentes (' . implode(', ', $missingOg) . '), com valores reais desta página.',
                 'seo'
             );
         } elseif ($missingOg !== []) {
@@ -245,7 +251,7 @@ final class SeoAnalyzer
                 'informativo',
                 'Não declarados: ' . implode(', ', $missingOg) . '.',
                 'Parte das propriedades Open Graph não foi encontrada.',
-                null,
+                'Declare no head as propriedades Open Graph ausentes (' . implode(', ', $missingOg) . '), com valores reais desta página.',
                 'seo'
             );
         }
@@ -268,7 +274,7 @@ final class SeoAnalyzer
                 'informativo',
                 'Nenhuma meta twitter:card, twitter:title, twitter:description ou twitter:image.',
                 'A página não declara Twitter Cards. Isso não é um erro de indexação.',
-                null,
+                'Adicione twitter:card, twitter:title, twitter:description e twitter:image no head, reaproveitando os dados do Open Graph.',
                 'seo'
             );
         }
@@ -412,7 +418,8 @@ final class SeoAnalyzer
                     $emptyExamples[] = (string) $absolute;
                 }
             }
-            if ($https && str_starts_with(strtolower((string) $absolute), 'http://')) {
+            // E-mail escrito como http://...@ é link malformado (tratado na varredura), não link HTTP real.
+            if ($https && str_starts_with(strtolower((string) $absolute), 'http://') && !preg_match('#^http://(?:%20|\s)*[^/\s@%]+@#i', (string) $absolute)) {
                 $mixedLinks++;
                 if (count($mixedLinkExamples) < 5) {
                     $mixedLinkExamples[] = (string) $absolute;

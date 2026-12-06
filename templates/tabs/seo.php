@@ -28,6 +28,64 @@ $seoTone = ReportUi::scoreTone($seoScore);
         <?php partial('partials/marks', ['marks' => ReportUi::seoMarks($data)]); ?>
     </div>
 </div>
+<?php $access = $data['access'] ?? null; ?>
+<?php if (is_array($access)): ?>
+    <?php
+    $verdictTone = ['ok' => 'ok', 'atencao' => 'warn', 'bloqueado' => 'bad'][$access['verdict']] ?? 'info';
+    $statusLabel = ['ok' => 'Sem bloqueio', 'atencao' => 'Atenção', 'problema' => 'Bloqueio', 'info' => 'Não verificado'];
+    $statusPill = ['ok' => 'informativo', 'atencao' => 'recomendacao', 'problema' => 'critico', 'info' => 'nao_verificavel'];
+    ?>
+    <h2>Acesso dos buscadores</h2>
+    <div class="callout callout--<?= e($verdictTone) ?>"><p><strong><?= e($access['summary']) ?></strong> O VitSEO confere o robots.txt, noindex e como o servidor responde ao Googlebot e ao Bingbot. A resposta ao bot usa o User-Agent declarado; o Google real é verificado por IP.</p></div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Verificação</th><th>Situação</th><th>Detalhe</th></tr></thead>
+            <tbody>
+                <?php foreach ($access['rows'] as $row): ?>
+                    <tr>
+                        <td><?= e($row['label']) ?></td>
+                        <td><span class="pill pill--<?= e($statusPill[$row['status']] ?? 'informativo') ?>"><?= e($statusLabel[$row['status']] ?? $row['status']) ?></span></td>
+                        <td><?= e($row['detail']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>
+<?php $share = $data['share'] ?? null; ?>
+<?php if (is_array($share) && $share['rows'] !== []): ?>
+    <?php
+    $shareLabel = ['ok' => 'Confere', 'atencao' => 'Atenção', 'problema' => 'Problema'];
+    $sharePill = ['ok' => 'informativo', 'atencao' => 'recomendacao', 'problema' => 'critico'];
+    ?>
+    <h2>Prévia de compartilhamento</h2>
+    <p class="muted">Como o link aparece no WhatsApp, Facebook e LinkedIn (Open Graph). A imagem é carregada do endereço declarado na página.</p>
+    <div class="share-card">
+        <?php if (!empty($share['image']['url'])): ?>
+            <img src="<?= e($share['image']['url']) ?>" alt="Imagem de compartilhamento atual" loading="lazy" referrerpolicy="no-referrer">
+        <?php else: ?>
+            <div class="share-card__empty">Sem imagem de compartilhamento</div>
+        <?php endif; ?>
+        <div class="share-card__text">
+            <strong><?= e($share['title'] !== '' ? $share['title'] : 'Sem título') ?></strong>
+            <span><?= e($share['description'] !== '' ? $share['description'] : 'Sem descrição') ?></span>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Verificação</th><th>Situação</th><th>Detalhe</th></tr></thead>
+            <tbody>
+                <?php foreach ($share['rows'] as $row): ?>
+                    <tr>
+                        <td><?= e($row['label']) ?></td>
+                        <td><span class="pill pill--<?= e($sharePill[$row['status']] ?? 'informativo') ?>"><?= e($shareLabel[$row['status']] ?? $row['status']) ?></span></td>
+                        <td><?= e($row['detail']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>
 <p class="section-intro">Ausência de uma marcação não é tratada como prova de perda de ranking. O sinal positivo só aparece quando o item foi encontrado nesta coleta.</p>
 <div class="check-list">
     <?php foreach ($data['checks'] as $check): ?>

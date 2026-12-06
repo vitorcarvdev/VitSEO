@@ -20,7 +20,7 @@ final class ProblemAnalyzer
         ];
 
         foreach ($findings as $finding) {
-            if ($finding->classification === 'nao_verificavel') {
+            if ($finding->classification === 'nao_verificavel' || !$finding->fixable) {
                 continue;
             }
             $key = $finding->severity;

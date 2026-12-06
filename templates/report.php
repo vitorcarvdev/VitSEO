@@ -3,7 +3,8 @@ use VitSeo\Support\Format;
 use VitSeo\Support\ReportUi;
 
 $scoreTone = ReportUi::scoreTone($report->score);
-$aiPrompt = ReportUi::aiPrompt($report->finalUrl, $report->findings);
+$focusKeyword = (string) ($report->keywords['focus']['keyword'] ?? '');
+$aiPrompt = ReportUi::aiPrompt($report->finalUrl, $report->findings, $focusKeyword !== '' ? $focusKeyword : null, $report->official['official'] ?? null);
 $tabs = [
     'problemas' => 'Problemas',
     'velocidade' => 'Velocidade',
@@ -13,6 +14,8 @@ $tabs = [
     'imagens' => 'Imagens',
     'mobile' => 'Mobile',
     'analytics' => 'Analytics',
+    'site' => 'Site inteiro',
+    'dados' => 'Dados oficiais',
     'subpaginas' => 'Subpáginas',
     'palavra-chave' => 'Palavra-chave',
     'semantica' => 'Semântica',
@@ -47,7 +50,26 @@ $footerExtra = 'O resultado existe só nesta execução. Atualizar a página pod
                 <?php if ($showInformed): ?>
                     <p class="hero-meta">URL informada: <?= e($report->inputUrl) ?> · URL final: <?= e($report->finalUrl) ?></p>
                 <?php endif; ?>
+                <?php if ($focusKeyword !== ''): ?>
+                    <p class="hero-meta">Palavra-chave principal: <?= e($focusKeyword) ?></p>
+                <?php endif; ?>
                 <p class="hero-meta">HTTP <?= e((string) $report->httpStatus) ?> · <?= e(Format::seconds($report->durationMs / 1000)) ?> · <?= e($report->analyzedAt) ?> · 1 página · <?= e((string) $report->counts['images']) ?> imagens · <?= e((string) $report->counts['internal_links']) ?> links internos</p>
+                <?php if ($report->request !== []): ?>
+                    <div class="hero-actions">
+                        <form class="rerun-form" method="post" action="./">
+                            <input type="hidden" name="csrf" value="<?= e($csrf ?? ($_SESSION['csrf'] ?? '')) ?>">
+                            <input type="hidden" name="prev" value="<?= e(ReportUi::snapshot($report)) ?>">
+                            <?php foreach (ReportUi::rerunFields($report->request) as [$name, $fieldValue]): ?>
+                                <input type="hidden" name="<?= e($name) ?>" value="<?= str_replace("\n", '&#10;', e($fieldValue)) ?>">
+                            <?php endforeach; ?>
+                            <button type="submit" class="rerun-button" title="Repete esta análise com as mesmas opções e compara com este resultado">
+                                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.5 3.5v3.8h-3.8"/></svg>
+                                <span>Refazer teste</span>
+                            </button>
+                        </form>
+                        <a class="hero-link" href="./">Nova análise</a>
+                    </div>
+                <?php endif; ?>
             </div>
             <div class="score-block" title="Resumo visual dos achados. Não é uma medida absoluta.">
                 <?php partial('partials/gauge', [
@@ -105,7 +127,7 @@ $footerExtra = 'O resultado existe só nesta execução. Atualizar a página pod
             </div>
             <?php $index = 0; foreach ($tabs as $id => $label): ?>
                 <div role="tabpanel" id="panel-<?= e($id) ?>" aria-labelledby="tab-<?= e($id) ?>" <?= $index === 0 ? '' : 'hidden' ?>>
-                    <?php partial('tabs/' . $id, ['report' => $report]); ?>
+                    <?php partial('tabs/' . $id, ['report' => $report, 'previous' => $previous ?? null]); ?>
                 </div>
             <?php $index++; endforeach; ?>
         </section>
@@ -113,9 +135,9 @@ $footerExtra = 'O resultado existe só nesta execução. Atualizar a página pod
 </main>
 <div class="ai-bar">
     <div class="wrap">
-        <button type="button" class="button" id="ai-adjust" <?= $aiPrompt === null ? 'disabled' : '' ?> title="<?= $aiPrompt === null ? 'Nenhum problema comprovado para enviar à IA.' : 'Copia um prompt com os problemas comprovados.' ?>">Ajustar com IA</button>
+        <button type="button" class="button" id="ai-adjust" <?= $aiPrompt === null ? 'disabled' : '' ?> title="<?= $aiPrompt === null ? 'Nenhum ajuste para enviar à IA.' : 'Copia um prompt com os ajustes que podem ser feitos no código.' ?>">Ajustar com IA</button>
         <?php if ($aiPrompt === null): ?>
-            <p class="ai-hint">Nenhum problema comprovado para enviar à IA.</p>
+            <p class="ai-hint">Nenhum ajuste para enviar à IA.</p>
         <?php else: ?>
             <p class="ai-feedback" id="ai-feedback" hidden>Prompt copiado!</p>
             <script type="application/json" id="ai-prompt"><?= json_encode($aiPrompt, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?></script>

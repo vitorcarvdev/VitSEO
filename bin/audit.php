@@ -13,7 +13,9 @@ if ($url === '') {
 }
 
 try {
-    $report = vitseo_auditor()->audit($url);
+    // Uso: php bin/audit.php URL ["palavra-chave"] [pagespeed] [crawl]
+    $flags = array_slice($argv, 3);
+    $report = vitseo_auditor()->audit($url, $argv[2] ?? '', ['pagespeed' => in_array('pagespeed', $flags, true), 'crawl' => in_array('crawl', $flags, true)]);
 } catch (AuditException $exception) {
     fwrite(STDERR, $exception->errorCode . ': ' . $exception->getMessage() . PHP_EOL);
     exit(1);
@@ -37,8 +39,12 @@ $lines = [
     'duracao_ms: ' . (int) $report->durationMs,
 ];
 
+$lines[] = 'site: ' . (($report->site['ran'] ?? false) ? ($report->site['crawled'] . ' páginas varridas em ' . $report->site['seconds'] . ' s; sitemap=' . var_export($report->site['sitemap_found'], true)) : 'não varrido');
+$ps = $report->performance['pagespeed'] ?? null;
+$lines[] = 'pagespeed: ' . (is_array($ps) ? (!empty($ps['available']) ? 'nota ' . $ps['score'] : 'erro: ' . $ps['error']) : 'não consultado');
+
 foreach ($report->findings as $finding) {
-    if (str_contains(mb_strtolower($finding->title), 'llms') || $finding->severity === 'critico') {
+    if (in_array($finding->category, ['site', 'velocidade'], true) || str_contains(mb_strtolower($finding->title), 'llms') || $finding->severity === 'critico') {
         $lines[] = 'achado: [' . $finding->severity . '/' . $finding->classification . '] ' . $finding->title;
     }
 }

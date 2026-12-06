@@ -4,6 +4,9 @@
         <div class="pills">
             <span class="pill pill--<?= e($finding->severity) ?>"><?= e(label_severity($finding->severity)) ?></span>
             <span class="pill pill--<?= e($finding->classification) ?>"><?= e(label_classification($finding->classification)) ?></span>
+            <?php if ($finding->layoutReview): ?>
+                <span class="pill pill--risco_potencial">Requer revisão de layout</span>
+            <?php endif; ?>
         </div>
     </header>
     <p class="finding-kicker">Evidência</p>

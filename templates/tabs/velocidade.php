@@ -8,7 +8,95 @@ $seconds = (float) ($timings['total'] ?? 0);
 $pace = ReportUi::httpPace($seconds);
 $encoding = is_string($data['content_encoding']) && $data['content_encoding'] !== '' ? $data['content_encoding'] : 'não detectada';
 $httpTone = $data['status'] === 200 ? 'ok' : ($data['status'] >= 500 || in_array($data['status'], [404, 410], true) ? 'bad' : 'alert');
+$ps = $data['pagespeed'] ?? null;
 ?>
+<?php if (is_array($ps)): ?>
+    <h2>PageSpeed Insights (celular)</h2>
+    <?php if (empty($ps['available'])): ?>
+        <div class="callout"><p><?= e((string) ($ps['error'] ?? 'O PageSpeed não respondeu.')) ?></p></div>
+    <?php else: ?>
+        <div class="summary-band">
+            <?php partial('partials/gauge', [
+                'value' => (string) $ps['score'],
+                'ratio' => $ps['score'] / 100,
+                'tone' => $ps['tone'],
+                'label' => 'Nota de desempenho no celular ' . $ps['score'] . ' de 100 no PageSpeed Insights.',
+            ]); ?>
+            <div>
+                <p class="summary-kicker">Nota de desempenho (Lighthouse)</p>
+                <p class="summary-title"><span><?= e((string) $ps['score']) ?>/100</span></p>
+                <p class="muted"><?= e($ps['note']) ?></p>
+            </div>
+        </div>
+        <?php if ($ps['metrics'] !== []): ?>
+            <div class="metric-grid">
+                <?php foreach ($ps['metrics'] as $metric): ?>
+                    <article class="metric metric--<?= e($metric['tone']) ?>">
+                        <p class="metric-label"><?= e($metric['label']) ?></p>
+                        <p class="metric-value"><?= e($metric['value']) ?></p>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        <?php if (!empty($ps['field'])): ?>
+            <h3>Dados reais de visitantes (Chrome UX Report, 28 dias)</h3>
+            <ul class="chip-list">
+                <?php foreach ($ps['field'] as $field): ?>
+                    <li><?= e($field['name']) ?> <span><?= e($field['value']) ?> · <?= e(['FAST' => 'bom', 'AVERAGE' => 'a melhorar', 'SLOW' => 'lento'][$field['category']] ?? strtolower($field['category'])) ?></span></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+        <?php if ($ps['opportunities'] !== []): ?>
+            <h3>Itens do PageSpeed e a régua do VitSEO</h3>
+            <p class="muted">Só viram alerta os itens acima dos limites de <code>config/rules.json</code>. Os demais aparecem aqui como dado, sem selo de problema.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Item</th><th>Detalhe</th><th>Economia</th><th>Situação</th><th>No prompt da IA</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($ps['opportunities'] as $item): ?>
+                            <tr>
+                                <td><?= e($item['title']) ?></td>
+                                <td><?= e($item['display']) ?></td>
+                                <td><?php
+                                    $saving = [];
+                                    if ($item['savings_ms'] > 0) {
+                                        $saving[] = number_format($item['savings_ms'] / 1000, 1, ',', '') . ' s';
+                                    }
+                                    if ($item['savings_bytes'] > 0) {
+                                        $saving[] = Format::bytes((int) $item['savings_bytes']);
+                                    }
+                                    echo $saving === [] ? '—' : e(implode(' · ', $saving));
+                                ?></td>
+                                <td><?= e((string) ($item['status'] ?? '')) ?></td>
+                                <td><?= ($item['status'] ?? '') === 'alerta' ? ($item['fixable'] ? 'sim' : 'não (servidor/hospedagem)') : 'não' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+        <?php if (!empty($ps['third_party'])): ?>
+            <h3>Scripts de terceiros (informativo)</h3>
+            <p class="muted">Medição, anúncio, segurança e atendimento. Não afetam a nota e não entram no prompt “Ajustar com IA”. Só viram alerta se o mesmo script estiver duplicado.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Recurso</th><th>Tamanho</th><th>Como foi identificado</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($ps['third_party'] as $third): ?>
+                            <tr>
+                                <td><?= e($third['label']) ?></td>
+                                <td><?= $third['bytes'] > 0 ? e(Format::bytes((int) $third['bytes'])) : '—' ?></td>
+                                <td><?= e($third['how']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+    <hr>
+    <h2>Requisição HTTP feita pelo VitSEO</h2>
+<?php endif; ?>
 <div class="summary-band">
     <?php partial('partials/gauge', [
         'value' => ReportUi::compactSeconds($seconds),
@@ -97,4 +185,6 @@ $httpTone = $data['status'] === 200 ? 'ok' : ($data['status'] >= 500 || in_array
         <?php endforeach; ?>
     </ol>
 <?php endif; ?>
-<p class="muted">Uma integração futura com PageSpeed ou Lighthouse pode entrar nesta aba sem ser misturada a estes tempos.</p>
+<?php if (!is_array($ps)): ?>
+    <p class="muted">Marque “Medir velocidade no celular” na tela inicial para incluir a nota e os itens do PageSpeed Insights.</p>
+<?php endif; ?>

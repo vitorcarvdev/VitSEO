@@ -7,6 +7,8 @@ namespace VitSeo\Analysis;
 use VitSeo\Http\FetchResult;
 use VitSeo\Http\PageFetcher;
 use VitSeo\Support\HtmlParser;
+use VitSeo\Support\OfficialData;
+use VitSeo\Support\PageFacts;
 
 final class SiteAuditor
 {
@@ -18,8 +20,12 @@ final class SiteAuditor
     ) {
     }
 
-    public function audit(string $input): AuditReport
+    /**
+     * @param array{pagespeed?: bool, crawl?: bool, official?: array<string, mixed>} $options pagespeed = consulta a API do PageSpeed; crawl = varredura pelo sitemap; official = dados oficiais do negócio (OfficialData::fromInput)
+     */
+    public function audit(string $input, string $keyword = '', array $options = []): AuditReport
     {
+        $keyword = FocusKeywordAnalyzer::clean($keyword);
         $started = microtime(true);
         $fetch = $this->fetcher->fetch(trim($input));
         if (!$fetch->ok) {
@@ -46,12 +52,63 @@ final class SiteAuditor
         $analytics = (new AnalyticsAnalyzer())->analyze($parser, $fetch);
         $subpages = (new SubpageAnalyzer($this->fetcher, $this->config))->analyze($parser, $fetch);
         $keywords = (new KeywordAnalyzer())->analyze($parser);
+        $focus = (new FocusKeywordAnalyzer())->analyze($parser, $fetch, $keyword);
+        $keywords['findings'] = array_merge($keywords['findings'], $focus['findings']);
+        $keywords['data']['focus'] = $focus['data'] === [] ? null : $focus['data'];
         $semantic = (new SemanticAnalyzer())->analyze($parser);
+
+        $access = (new CrawlAccessAnalyzer($this->fetcher, $this->config))->analyze($parser, $fetch);
+        $seo['findings'] = array_merge($seo['findings'], $access['findings']);
+        $seo['data']['access'] = $access['data'];
+
+        $share = (new SharePreviewAnalyzer($this->fetcher, $this->config))->analyze($parser, $fetch);
+        $seo['findings'] = array_merge($seo['findings'], $share['findings']);
+        $seo['data']['share'] = $share['data'];
+
+        $performance['data']['pagespeed'] = null;
+        if (!empty($options['pagespeed'])) {
+            $pagespeed = (new PageSpeedAnalyzer($this->fetcher, $this->config))->analyze($fetch->finalUrl);
+            $performance['findings'] = array_merge($performance['findings'], $pagespeed['findings']);
+            $performance['data']['pagespeed'] = $pagespeed['data'];
+        }
+
+        $site = ['ran' => false];
+        $siteFindings = [];
+        if (!empty($options['crawl'])) {
+            $crawl = (new SiteCrawler($this->fetcher, $this->config))->analyze($fetch);
+            $siteFindings = $crawl['findings'];
+            $site = $crawl['data'];
+            $blog = (new BlogAnalyzer($this->fetcher, $this->config))->analyze($fetch, $site['rows'] ?? []);
+            $siteFindings = array_merge($siteFindings, $blog['findings']);
+            $site['blog'] = $blog['data'];
+        }
+
+        $official = ['findings' => [], 'data' => []];
+        if (!empty($options['official']) && is_array($options['official']) && !OfficialData::isEmpty($options['official'])) {
+            $pages = [];
+            foreach ($site['rows'] ?? [] as $row) {
+                if (!empty($row['facts'])) {
+                    $pages[] = ['url' => $row['url'], 'facts' => $row['facts']];
+                }
+            }
+            if ($pages === []) {
+                $pages[] = ['url' => $fetch->finalUrl, 'facts' => PageFacts::extract($parser)];
+            }
+            $official = (new OfficialDataAnalyzer())->analyze(
+                $options['official'],
+                $pages,
+                (array) ($seo['data']['schema']['types'] ?? []),
+                $fetch->finalUrl,
+                $parser->metaProperty('og:image')
+            );
+        }
 
         /** @var list<Finding> $findings */
         $findings = array_merge(
             $seo['findings'],
             $performance['findings'],
+            $siteFindings,
+            $official['findings'],
             $images['findings'],
             $mobile['findings'],
             $geo['findings'],
@@ -104,6 +161,15 @@ final class SiteAuditor
                 'images' => (int) $images['data']['total'],
                 'internal_links' => (int) $subpages['data']['discovered'],
                 'words' => (int) $semantic['data']['words'],
+            ],
+            $site,
+            $official['data'],
+            [
+                'url' => trim($input),
+                'keyword' => $keyword,
+                'pagespeed' => !empty($options['pagespeed']),
+                'crawl' => !empty($options['crawl']),
+                'official' => is_array($options['official'] ?? null) ? $options['official'] : [],
             ],
         );
     }

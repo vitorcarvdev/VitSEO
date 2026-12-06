@@ -94,7 +94,7 @@ final class ImageAnalyzer
                 'recomendacao',
                 $counts['sem_dimensoes'] . ' de ' . $counts['total'] . ' imagens não declaram width nem height.',
                 'A falta de dimensões pode contribuir para instabilidade visual. O VitSEO não mediu o impacto no navegador.',
-                null,
+                'Declare width e height (proporção real) nas imagens, mantendo o CSS responsivo (max-width:100%; height:auto).',
                 'imagens'
             );
         }
