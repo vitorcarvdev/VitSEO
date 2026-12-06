@@ -7,6 +7,7 @@ namespace VitSeo\Analysis;
 use VitSeo\Http\FetchResult;
 use VitSeo\Support\Format;
 use VitSeo\Support\HtmlParser;
+use VitSeo\Support\Rules;
 
 final class PerformanceAnalyzer
 {
@@ -28,7 +29,8 @@ final class PerformanceAnalyzer
                 'A resposta final retornou HTTP ' . $status . '.',
                 'A URL analisada não retornou 200. O relatório descreve a resposta recebida.',
                 null,
-                'velocidade'
+                'velocidade',
+                false
             );
         } elseif ($status !== 200) {
             $explanation = in_array($status, [401, 403], true)
@@ -41,7 +43,8 @@ final class PerformanceAnalyzer
                 'A resposta final retornou HTTP ' . $status . '.',
                 $explanation,
                 null,
-                'velocidade'
+                'velocidade',
+                false
             );
         }
 
@@ -56,7 +59,8 @@ final class PerformanceAnalyzer
                 'Content-Encoding ausente. HTML decodificado com ' . Format::bytes($htmlBytes) . '.',
                 'O header Content-Encoding não informou gzip, br, deflate ou zstd. A compressão pode existir sem aparecer neste header, então isto não é uma prova de página sem compressão.',
                 null,
-                'velocidade'
+                'velocidade',
+                false
             );
         }
         if ($htmlBytes > 1500000) {
@@ -66,7 +70,7 @@ final class PerformanceAnalyzer
                 'comprovado',
                 'O HTML decodificado tem ' . Format::bytes($htmlBytes) . '.',
                 'O documento é grande. Isso aumenta o tempo de transferência, sem representar sozinho a velocidade percebida.',
-                null,
+                'Reduza o HTML (CSS/JS inline grandes, markup repetido, SVG/base64 embutidos) movendo-os para arquivos externos.',
                 'velocidade'
             );
         }
@@ -75,6 +79,19 @@ final class PerformanceAnalyzer
         $js = count($page->scriptSrcs());
         $images = count($page->images());
         $total = (float) ($fetch->timings['total'] ?? 0);
+        $ttfbRules = (array) Rules::get('speed.ttfb_ms', ['ok' => 800, 'importante' => 1800]);
+        $slow = $status === 200 ? ($total * 1000 > (float) $ttfbRules['importante'] ? 'importante' : ($total * 1000 > (float) $ttfbRules['ok'] ? 'melhoria' : null)) : null;
+        if ($slow !== null) {
+            $findings[] = new Finding(
+                'Resposta HTTP lenta (' . Format::seconds($total) . ')',
+                $slow,
+                'comprovado',
+                'A requisição do VitSEO ao HTML levou ' . Format::seconds($total) . '. Faixa boa: até ' . number_format(((float) $ttfbRules['ok']) / 1000, 1, ',', '') . ' s.',
+                'O tempo de resposta do servidor atrasa tudo o que vem depois. Esta é uma medição única, feita de fora do navegador.',
+                'Ative cache de página, reduza consultas e plugins pesados e considere CDN. Confirme com o TTFB do PageSpeed antes de agir.',
+                'velocidade'
+            );
+        }
         $infra = $this->infra($fetch->headers);
         $summary = 'Requisição HTTP em ' . Format::seconds($total) . ' · HTML ' . Format::bytes($htmlBytes);
         if ($encoding !== '') {

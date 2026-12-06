@@ -49,6 +49,21 @@
         });
     }
 
+    var rerun = document.querySelector(".rerun-form");
+    if (rerun) {
+        rerun.addEventListener("submit", function () {
+            var label = rerun.querySelector("span");
+            var button = rerun.querySelector('button[type="submit"]');
+            if (button) {
+                button.disabled = true;
+            }
+            if (label) {
+                label.textContent = "Refazendo…";
+            }
+            document.body.classList.add("is-analyzing");
+        });
+    }
+
     var aiButton = document.getElementById("ai-adjust");
     if (aiButton && !aiButton.disabled) {
         aiButton.addEventListener("click", function () {
@@ -104,6 +119,17 @@
 
     window.addEventListener("pageshow", function () {
         document.body.classList.remove("is-analyzing");
+        var again = document.querySelector(".rerun-form");
+        if (again) {
+            var againButton = again.querySelector('button[type="submit"]');
+            var againLabel = again.querySelector("span");
+            if (againButton) {
+                againButton.disabled = false;
+            }
+            if (againLabel) {
+                againLabel.textContent = "Refazer teste";
+            }
+        }
         var button = document.querySelector('#audit-form button[type="submit"]');
         if (button) {
             button.disabled = false;

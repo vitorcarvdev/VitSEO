@@ -37,3 +37,13 @@ $tone = $found ? 'ok' : 'info';
         </table>
     </div>
 <?php endif; ?>
+<?php $stack = $data['stack'] ?? ['generators' => [], 'theme' => [], 'plugins' => []]; ?>
+<?php if ($stack['generators'] !== [] || $stack['theme'] !== [] || $stack['plugins'] !== []): ?>
+    <h2>Tecnologia detectada no HTML</h2>
+    <p class="muted">Inferida por meta generator, comentários e caminhos de arquivos. Serve para saber o que pode ser desativado quando a velocidade pede menos scripts; não aparece no prompt.</p>
+    <dl class="facts">
+        <?php if ($stack['generators'] !== []): ?><div><dt>Sistema e plugins declarados</dt><dd><?= e(implode(' · ', $stack['generators'])) ?></dd></div><?php endif; ?>
+        <?php if ($stack['theme'] !== []): ?><div><dt>Tema</dt><dd><?= e(implode(', ', $stack['theme'])) ?></dd></div><?php endif; ?>
+        <?php if ($stack['plugins'] !== []): ?><div><dt>Plugins que carregam arquivos na página</dt><dd><?= e(implode(', ', $stack['plugins'])) ?></dd></div><?php endif; ?>
+    </dl>
+<?php endif; ?>

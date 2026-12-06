@@ -565,8 +565,8 @@ final class ReportUi
     }
 
     /**
-     * Mesmos achados da aba Problemas, restritos a correções comprovadas.
-     * Informativo, recomendação, não verificável e risco potencial ficam de fora.
+     * Itens do prompt "Ajustar com IA": só Crítico, Importante e Melhoria que dá para corrigir no código.
+     * Informativos, achados sem correção possível (fixable = false) e não verificáveis ficam de fora.
      *
      * @param list<Finding> $findings
      * @return list<Finding>
@@ -576,7 +576,7 @@ final class ReportUi
         $selected = [];
         foreach (['critico', 'importante', 'melhoria'] as $severity) {
             foreach ($findings as $finding) {
-                if ($finding->classification === 'comprovado' && $finding->severity === $severity) {
+                if ($finding->fixable && $finding->classification !== 'nao_verificavel' && $finding->severity === $severity) {
                     $selected[] = $finding;
                 }
             }
@@ -588,37 +588,75 @@ final class ReportUi
     /**
      * @param list<Finding> $findings
      */
-    public static function aiPrompt(string $url, array $findings): ?string
+    public static function aiPrompt(string $url, array $findings, ?string $keyword = null, ?array $official = null): ?string
     {
         $items = self::actionableFindings($findings);
         if ($items === []) {
             return null;
         }
+        $keyword = $keyword !== null ? trim($keyword) : '';
 
         $lines = [
             'Foi realizada uma auditoria deste site utilizando o VitSEO.',
             '',
-            'Analise o projeto existente e corrija somente os problemas comprovados listados abaixo.',
+            'Analise o projeto existente e implemente somente os ajustes listados abaixo.',
             '',
             'SITE ANALISADO:',
             $url,
             '',
+        ];
+        if ($keyword !== '') {
+            $lines[] = 'PALAVRA-CHAVE PRINCIPAL:';
+            $lines[] = $keyword;
+            $lines[] = '';
+            $lines[] = 'Ao ajustar os itens da categoria Palavra-chave, escreva textos naturais para pessoas, sem repetir a expressão de forma forçada (keyword stuffing) e sem inventar informações. Preserve o tom e o sentido do conteúdo existente.';
+            $lines[] = '';
+        }
+        if ($official !== null && !\VitSeo\Support\OfficialData::isEmpty($official)) {
+            $lines[] = 'DADOS OFICIAIS DO NEGÓCIO (use exatamente estes dados, sem alterar):';
+            $facts = [
+                'Nome' => $official['name'],
+                'Razão social' => $official['legal_name'],
+                'CNPJ' => $official['cnpj'] !== '' ? \VitSeo\Support\OfficialData::formatCnpj($official['cnpj']) : '',
+                'Registro profissional' => $official['registro'],
+                'Endereço' => trim($official['street'] . ($official['city'] !== '' ? ', ' . $official['city'] : '') . ($official['state'] !== '' ? ' - ' . $official['state'] : '')),
+                'CEP' => $official['cep'] !== '' ? \VitSeo\Support\OfficialData::formatCep($official['cep']) : '',
+                'WhatsApp (contato principal)' => $official['whatsapp'] !== '' ? \VitSeo\Support\OfficialData::formatPhone($official['whatsapp']) : '',
+                'Telefone fixo' => $official['phone'] !== '' ? \VitSeo\Support\OfficialData::formatPhone($official['phone']) : '',
+                'Horário' => $official['hours'],
+                'Tempo de atuação' => $official['years'] > 0 ? $official['years'] . ' anos' : '',
+                'Redes sociais' => implode(', ', $official['same_as']),
+            ];
+            foreach ($facts as $label => $value) {
+                if ($value !== '') {
+                    $lines[] = '- ' . $label . ': ' . $value;
+                }
+            }
+            $lines[] = '';
+        }
+        $lines = array_merge($lines, [
             'REGRAS IMPORTANTES:',
             '',
             '- Trabalhe sobre o projeto existente.',
             '- Não recrie o site do zero.',
             '- Preserve design, conteúdo e funcionalidades que não estejam relacionados aos problemas encontrados.',
             '- Não faça alterações apenas por preferência estética.',
-            '- Antes de alterar o código, confirme se cada problema ainda existe.',
-            '- Caso algum item já esteja corrigido no código atual, não faça alteração desnecessária.',
+            '- Antes de alterar o código, confirme se cada item ainda existe.',
+            '- Caso algum item já esteja resolvido no código atual, não faça alteração desnecessária.',
+            '- Itens do tipo Recomendação e Risco potencial não são erros graves, mas foram selecionados para implementação: implemente-os, a menos que não façam sentido para este site; nesse caso, explique o motivo.',
+            '- Itens marcados com "REQUER REVISÃO DE LAYOUT" dependem de decisão de design (ex.: CSS crítico inline, ordem de carregamento visível). NÃO aplique sem autorização: descreva a mudança proposta, o risco visual e aguarde confirmação.',
+            '- Scripts de medição, anúncio, segurança e atendimento (Google Tag Manager/Analytics/Ads, Meta Pixel, reCAPTCHA, Cloudflare, Clarity, Hotjar, chats) são esperados e não são problema: não os remova nem tente "otimizá-los", exceto se estiverem duplicados.',
+            '- Em Risco potencial, valide a causa no código e na tela antes de alterar.',
+            '- Scripts e estilos de terceiros (Google, Meta, reCAPTCHA, Cloudflare, fontes externas) não podem ser editados: apenas adie o carregamento, carregue sob demanda ou remova se não forem usados.',
+            '- Itens de velocidade são medidos em laboratório e variam entre execuções; priorize os que listam arquivos e economia estimada.',
             '- Não invente novos problemas.',
             '- Faça alterações conservadoras.',
             '- Evite regressões.',
             '- Preserve responsividade e funcionalidades existentes.',
             '',
-            'PROBLEMAS IDENTIFICADOS PELO VITSEO:',
+            'AJUSTES IDENTIFICADOS PELO VITSEO:',
             '',
-        ];
+        ]);
 
         foreach ($items as $index => $finding) {
             $lines[] = ($index + 1) . '. ' . $finding->title;
@@ -628,6 +666,13 @@ final class ReportUi
             $lines[] = '';
             $lines[] = 'Severidade:';
             $lines[] = self::severityLabel($finding->severity);
+            if ($finding->layoutReview) {
+                $lines[] = '';
+                $lines[] = 'REQUER REVISÃO DE LAYOUT: não aplicar sem autorização do responsável pelo design.';
+            }
+            $lines[] = '';
+            $lines[] = 'Tipo:';
+            $lines[] = label_classification($finding->classification);
             $lines[] = '';
             $lines[] = 'Evidência:';
             $lines[] = $finding->evidence;
@@ -641,15 +686,113 @@ final class ReportUi
 
         $lines[] = 'Após realizar os ajustes:';
         $lines[] = '';
-        $lines[] = '1. informe quais problemas foram corrigidos;';
+        $lines[] = '1. informe quais itens foram implementados;';
         $lines[] = '2. informe quais arquivos foram alterados;';
-        $lines[] = '3. informe quais problemas não puderam ser corrigidos e o motivo;';
+        $lines[] = '3. informe quais itens não foram implementados e o motivo;';
         $lines[] = '4. informe quais testes foram realizados;';
         $lines[] = '5. informe qualquer risco de regressão identificado.';
         $lines[] = '';
         $lines[] = 'Não faça commit, push ou deploy sem autorização.';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Campos ocultos que repetem exatamente o que foi escolhido na tela inicial.
+     *
+     * @param array<string, mixed> $request
+     * @return list<array{0: string, 1: string}>
+     */
+    public static function rerunFields(array $request): array
+    {
+        $fields = [['url', (string) ($request['url'] ?? '')], ['keyword', (string) ($request['keyword'] ?? '')]];
+        if (!empty($request['pagespeed'])) {
+            $fields[] = ['pagespeed', '1'];
+        }
+        if (!empty($request['crawl'])) {
+            $fields[] = ['crawl', '1'];
+        }
+        $official = is_array($request['official'] ?? null) ? $request['official'] : [];
+        foreach (OfficialData::FIELDS as $key) {
+            $value = $official[$key] ?? '';
+            if ($key === 'same_as') {
+                $value = implode("\n", (array) $value);
+            } elseif ($key === 'years') {
+                $value = (int) $value > 0 ? (string) (int) $value : '';
+            }
+            if ((string) $value !== '') {
+                $fields[] = ['official[' . $key . ']', (string) $value];
+            }
+        }
+
+        return $fields;
+    }
+
+    /** Chave estável do achado: números no título (tempos, contagens) mudam entre execuções. */
+    public static function findingKey(Finding $finding): string
+    {
+        return mb_substr($finding->category . '|' . (preg_replace('/\d+(?:[.,]\d+)?/', '#', $finding->title) ?? $finding->title), 0, 200);
+    }
+
+    /** Resumo compacto deste relatório, para comparar com o próximo teste sem guardar nada no servidor. */
+    public static function snapshot(AuditReport $report): string
+    {
+        $items = [];
+        foreach (self::actionableFindings($report->findings) as $finding) {
+            $items[self::findingKey($finding)] = mb_substr($finding->title, 0, 140);
+            if (count($items) >= 80) {
+                break;
+            }
+        }
+        $json = (string) json_encode(['at' => $report->analyzedAt, 'score' => $report->score, 'items' => $items], JSON_UNESCAPED_UNICODE);
+
+        return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+    }
+
+    /** @return array{at: string, score: float, items: array<string, string>}|null */
+    public static function decodeSnapshot(string $raw): ?array
+    {
+        if ($raw === '' || strlen($raw) > 30000) {
+            return null;
+        }
+        $json = base64_decode(strtr($raw, '-_', '+/'), true);
+        $data = is_string($json) ? json_decode($json, true) : null;
+        if (!is_array($data) || !is_string($data['at'] ?? null) || !is_numeric($data['score'] ?? null) || !is_array($data['items'] ?? null)) {
+            return null;
+        }
+        $items = [];
+        foreach ($data['items'] as $key => $title) {
+            if (is_string($key) && is_string($title) && count($items) < 80) {
+                $items[mb_substr($key, 0, 200)] = mb_substr($title, 0, 140);
+            }
+        }
+
+        return ['at' => mb_substr($data['at'], 0, 40), 'score' => (float) $data['score'], 'items' => $items];
+    }
+
+    /**
+     * @param array{at: string, score: float, items: array<string, string>} $previous
+     * @param list<Finding> $findings
+     * @return array{at: string, score_before: float, resolved: list<string>, pending: list<string>, new: list<string>}
+     */
+    public static function compare(array $previous, array $findings): array
+    {
+        $current = [];
+        foreach (self::actionableFindings($findings) as $finding) {
+            $current[self::findingKey($finding)] = $finding->title;
+        }
+        $resolved = [];
+        $pending = [];
+        foreach ($previous['items'] as $key => $title) {
+            if (isset($current[$key])) {
+                $pending[] = $current[$key];
+            } else {
+                $resolved[] = $title;
+            }
+        }
+        $new = array_values(array_diff_key($current, $previous['items']));
+
+        return ['at' => $previous['at'], 'score_before' => $previous['score'], 'resolved' => $resolved, 'pending' => $pending, 'new' => $new];
     }
 
     private static function categoryLabel(string $category): string
@@ -663,6 +806,11 @@ final class ReportUi
             'eeat' => 'E-E-A-T',
             'analytics' => 'Analytics',
             'subpaginas' => 'Subpáginas',
+            'site' => 'Site inteiro (varredura)',
+            'dados' => 'Dados oficiais',
+            'blog' => 'Blog',
+            'indexacao' => 'Indexação e acesso de buscadores',
+            'compartilhamento' => 'Prévia de compartilhamento',
             'semantica' => 'Semântica',
             'palavra-chave' => 'Palavra-chave',
             default => 'Geral',

@@ -1,7 +1,30 @@
 <?php
 use VitSeo\Support\Format;
 $data = $report->keywords;
+$focus = $data['focus'] ?? null;
+$statusLabel = ['exata' => 'Expressão exata', 'parcial' => 'Só parte das palavras', 'ausente' => 'Ausente', 'nao_se_aplica' => 'Não se aplica'];
+$statusPill = ['exata' => 'informativo', 'parcial' => 'recomendacao', 'ausente' => 'importante', 'nao_se_aplica' => 'nao_verificavel'];
 ?>
+<?php if (is_array($focus)): ?>
+    <h2>Palavra-chave principal: <?= e($focus['keyword']) ?></h2>
+    <div class="callout"><p>A palavra-chave foi informada por você. O VitSEO confere onde ela aparece no HTML desta página; os itens ausentes entram no prompt “Ajustar com IA”.</p></div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Onde</th><th>Situação</th><th>Detalhe</th></tr>
+            </thead>
+            <tbody>
+                <?php foreach ($focus['rows'] as $row): ?>
+                    <tr>
+                        <td><?= e($row['label']) ?></td>
+                        <td><span class="pill pill--<?= e($statusPill[$row['status']] ?? 'informativo') ?>"><?= e($statusLabel[$row['status']] ?? $row['status']) ?></span></td>
+                        <td><?= e($row['detail']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>
 <div class="callout"><p><?= e($data['note']) ?></p></div>
 <div class="metric-grid">
     <article class="metric">

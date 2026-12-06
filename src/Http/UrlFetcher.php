@@ -27,7 +27,7 @@ final class UrlFetcher implements PageFetcher
         }
 
         $method = strtoupper((string) ($options['method'] ?? 'GET'));
-        $key = $method . ' ' . $validation->url;
+        $key = $method . ' ' . ($options['user_agent'] ?? '') . ' ' . (empty($options['allow_truncated']) ? '' : 'trunc ') . $validation->url;
         if (isset($this->cache[$key])) {
             return $this->cache[$key];
         }
@@ -66,6 +66,7 @@ final class UrlFetcher implements PageFetcher
                 'method' => strtoupper((string) ($options['method'] ?? 'HEAD')),
                 'timeout' => (int) ($options['timeout'] ?? 5),
                 'max_bytes' => (int) ($options['max_bytes'] ?? 2048),
+                'user_agent' => (string) ($options['user_agent'] ?? ''),
             ];
         }
 
@@ -89,6 +90,7 @@ final class UrlFetcher implements PageFetcher
             'method' => strtoupper((string) ($options['method'] ?? 'GET')),
             'timeout' => (int) ($options['timeout'] ?? $this->config['timeout'] ?? 15),
             'max_bytes' => (int) ($options['max_bytes'] ?? $this->config['max_bytes'] ?? 2000000),
+            'user_agent' => (string) ($options['user_agent'] ?? ''),
         ]);
 
         $redirects = [];
@@ -134,10 +136,11 @@ final class UrlFetcher implements PageFetcher
                 'method' => 'GET',
                 'timeout' => (int) ($options['timeout'] ?? $this->config['timeout'] ?? 15),
                 'max_bytes' => (int) ($options['max_bytes'] ?? $this->config['max_bytes'] ?? 2000000),
+                'user_agent' => (string) ($options['user_agent'] ?? ''),
             ]);
         }
 
-        $result = $this->fromRaw($current, $raw, $redirects);
+        $result = $this->fromRaw($current, $raw, $redirects, !empty($options['allow_truncated']));
 
         return new FetchResult(
             $result->ok,
@@ -157,13 +160,15 @@ final class UrlFetcher implements PageFetcher
     }
 
     /** @param list<string> $redirects */
-    private function fromRaw(ValidationResult $validation, RawHttpResponse $raw, array $redirects): FetchResult
+    private function fromRaw(ValidationResult $validation, RawHttpResponse $raw, array $redirects, bool $keepTruncated = false): FetchResult
     {
-        if ($raw->truncated) {
+        if ($raw->truncated && !$keepTruncated) {
             return FetchResult::failure('too_large', 'O HTML excede o limite de 2 MB desta versão.', $validation->url);
         }
 
-        if ($raw->errno !== 0 || $raw->status === 0) {
+        // Com allow_truncated, o corte pelo limite de bytes não é erro: o começo do corpo basta para inspeção.
+        $cutByLimit = $raw->truncated && $keepTruncated;
+        if ((!$cutByLimit && $raw->errno !== 0) || $raw->status === 0) {
             return FetchResult::failure(
                 $this->errorCode($raw),
                 $this->errorMessage($raw),
@@ -192,7 +197,7 @@ final class UrlFetcher implements PageFetcher
             (int) ($info['size_download'] ?? strlen($raw->body)),
             $redirects,
             $validation->dnsSeconds,
-            false,
+            $raw->truncated,
         );
     }
 

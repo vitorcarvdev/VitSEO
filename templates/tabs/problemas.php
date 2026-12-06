@@ -1,3 +1,32 @@
+<?php if (!empty($previous)): ?>
+    <?php
+    $cmp = \VitSeo\Support\ReportUi::compare($previous, $report->findings);
+    $delta = $report->score - $cmp['score_before'];
+    $deltaText = abs($delta) < 0.05 ? 'sem mudança' : ($delta > 0 ? '+' : '−') . number_format(abs($delta), 1, ',', '');
+    ?>
+    <section class="compare" aria-label="Comparação com o teste anterior">
+        <h2>Comparação com o teste anterior</h2>
+        <p class="muted">Teste de <?= e($cmp['at']) ?> · nota <?= e(\VitSeo\Support\Format::score($cmp['score_before'])) ?> → <strong><?= e(\VitSeo\Support\Format::score($report->score)) ?></strong> (<?= e($deltaText) ?>)</p>
+        <div class="metric-grid">
+            <article class="metric metric--ok"><p class="metric-label">Resolvidos</p><p class="metric-value"><?= e((string) count($cmp['resolved'])) ?></p></article>
+            <article class="metric metric--<?= $cmp['pending'] === [] ? 'ok' : 'warn' ?>"><p class="metric-label">Ainda pendentes</p><p class="metric-value"><?= e((string) count($cmp['pending'])) ?></p></article>
+            <article class="metric metric--<?= $cmp['new'] === [] ? 'ok' : 'bad' ?>"><p class="metric-label">Novos</p><p class="metric-value"><?= e((string) count($cmp['new'])) ?></p></article>
+        </div>
+        <?php foreach (['resolved' => 'Resolvidos desde o teste anterior', 'pending' => 'Ainda pendentes', 'new' => 'Novos neste teste'] as $key => $label): ?>
+            <?php if ($cmp[$key] !== []): ?>
+                <details class="compare-list"<?= $key !== 'resolved' ? ' open' : '' ?>>
+                    <summary><?= e($label) ?> (<?= e((string) count($cmp[$key])) ?>)</summary>
+                    <ul>
+                        <?php foreach ($cmp[$key] as $title): ?>
+                            <li><?= e($title) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </details>
+            <?php endif; ?>
+        <?php endforeach; ?>
+        <p class="muted">A comparação considera os itens que entram no prompt “Ajustar com IA”. Itens de velocidade variam entre execuções do PageSpeed.</p>
+    </section>
+<?php endif; ?>
 <div class="section-intro">
     <p>Cada item traz a evidência coletada e a classificação. Recomendação não é o mesmo que erro comprovado. Itens não verificáveis ficam nas abas correspondentes.</p>
     <ul class="legend">
@@ -46,6 +75,9 @@ foreach ($groups as $key => [$label, $tone, $empty, $emptyTone]):
                 <li><?= e($line['title']) ?> · −<?= e(number_format((float) $line['weight'], 2, ',', '')) ?> · <?= e(label_classification($line['classification'])) ?></li>
             <?php endforeach; ?>
         </ul>
+    <?php endif; ?>
+    <?php if (!empty($report->scoreDetails['category_caps'])): ?>
+        <p>Velocidade e varredura do site têm teto de desconto de <?= e(number_format((float) $report->scoreDetails['category_caps']['velocidade'], 1, ',', '')) ?> ponto(s) cada, para que uma lista longa de itens não zere a nota.</p>
     <?php endif; ?>
     <p>Pesos completos em <code>config/scoring.php</code>.</p>
 </details>

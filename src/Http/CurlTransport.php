@@ -105,7 +105,7 @@ final class CurlTransport implements HttpTransport
             CURLOPT_MAXREDIRS => 0,
             CURLOPT_CONNECTTIMEOUT => $connect,
             CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_USERAGENT => (string) ($this->config['user_agent'] ?? 'VitSEO/1.0'),
+            CURLOPT_USERAGENT => (string) (($options['user_agent'] ?? '') !== '' ? $options['user_agent'] : ($this->config['user_agent'] ?? 'VitSEO/1.0')),
             CURLOPT_ENCODING => '',
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,

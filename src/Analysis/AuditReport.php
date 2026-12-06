@@ -24,6 +24,9 @@ final class AuditReport
      * @param array<string, mixed> $keywords
      * @param array<string, mixed> $semantic
      * @param array<string, int> $counts
+     * @param array<string, mixed> $site
+     * @param array<string, mixed> $official
+     * @param array<string, mixed> $request o que foi escolhido na tela inicial, para refazer o teste
      */
     public function __construct(
         public readonly string $inputUrl,
@@ -52,6 +55,9 @@ final class AuditReport
         public readonly array $keywords,
         public readonly array $semantic,
         public readonly array $counts,
+        public readonly array $site = ['ran' => false],
+        public readonly array $official = [],
+        public readonly array $request = [],
     ) {
     }
 }

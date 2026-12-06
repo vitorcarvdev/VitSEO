@@ -14,6 +14,10 @@ final class Finding
         public readonly string $explanation,
         public readonly ?string $recommendation = null,
         public readonly string $category = 'geral',
+        /** false = não dá para corrigir no código do site (infra, conteúdo do negócio, observação). Não aparece no relatório nem no prompt. */
+        public readonly bool $fixable = true,
+        /** true = depende de decisão de design; a IA de desenvolvimento não deve aplicar sem autorização. */
+        public readonly bool $layoutReview = false,
     ) {
     }
 }

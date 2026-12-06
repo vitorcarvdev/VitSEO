@@ -58,3 +58,14 @@ Testes:
 ```bash
 php -d xdebug.mode=off tests/run.php
 ```
+
+## PageSpeed Insights e varredura do site
+
+- **PageSpeed (celular):** precisa de uma chave gratuita da API (Google Cloud Console, API “PageSpeed Insights”).
+  Sem chave a cota compartilhada costuma estourar (HTTP 429). Defina a variável de ambiente
+  `VITSEO_PAGESPEED_KEY` no servidor (PHP-FPM: `env[VITSEO_PAGESPEED_KEY] = ...` no pool).
+- **Varredura:** lê o sitemap e analisa até 60 páginas (limites em `config/app.php`, chaves `crawl_*`).
+- Os dois recursos deixam a análise mais lenta (até ~3 min). Use `fastcgi_read_timeout 240s` no Nginx
+  (veja `nginx.conf.example`) e, se o domínio passar pelo proxy do Cloudflare, lembre que ele corta
+  respostas após 100 s.
+- Linha de comando: `php bin/audit.php URL "palavra-chave" pagespeed crawl`.

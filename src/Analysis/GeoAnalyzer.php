@@ -77,7 +77,7 @@ final class GeoAnalyzer
                 'informativo',
                 implode('; ', array_map(static fn (string $name): string => $name . ' em ' . $llms[$name]['url'] . ' (' . $llms[$name]['label'] . ')', $absent)),
                 'A ausência desse arquivo, isoladamente, não comprova perda de visibilidade em mecanismos de busca ou sistemas de IA.',
-                null,
+                'Crie o(s) arquivo(s) na raiz do site, resumindo em Markdown quem é a empresa, serviços e páginas principais, com links reais.',
                 'geo'
             );
         }
@@ -90,7 +90,8 @@ final class GeoAnalyzer
                 'User-agent: ' . $rule['agent'] . '. Disallow: ' . ($rule['disallow'] !== [] ? implode(', ', $rule['disallow']) : '(nenhum)') . '.',
                 'O robots.txt declara uma regra para esse agente. Isso não comprova, sozinho, como um sistema de IA trata o site.',
                 null,
-                'geo'
+                'geo',
+                false
             );
         }
 
@@ -101,7 +102,7 @@ final class GeoAnalyzer
                 'informativo',
                 $robots['url'] . ' · ' . $robots['label'],
                 'A ausência de robots.txt não é, por si só, um erro. Sem o arquivo, não há regras explícitas para mostrar.',
-                null,
+                'Crie um robots.txt na raiz permitindo o rastreamento das páginas públicas e apontando para o sitemap.',
                 'geo'
             );
         }
@@ -113,7 +114,7 @@ final class GeoAnalyzer
                 'informativo',
                 'Caminhos consultados: ' . implode(', ', array_map(static fn (array $item): string => $item['url'], $sitemaps)),
                 'A ausência nesta consulta não comprova que o site não tenha sitemap em outro endereço.',
-                null,
+                'Confirme se já existe sitemap em outro endereço; se não existir, gere /sitemap.xml com as páginas públicas e referencie-o no robots.txt.',
                 'geo'
             );
         }
