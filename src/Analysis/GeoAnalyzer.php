@@ -73,8 +73,8 @@ final class GeoAnalyzer
         if ($absent !== []) {
             $findings[] = new Finding(
                 implode(' e ', $absent) . (count($absent) > 1 ? ' não encontrados' : ' não encontrado'),
-                'informativo',
-                'informativo',
+                'melhoria',
+                'recomendacao',
                 implode('; ', array_map(static fn (string $name): string => $name . ' em ' . $llms[$name]['url'] . ' (' . $llms[$name]['label'] . ')', $absent)),
                 'A ausência desse arquivo, isoladamente, não comprova perda de visibilidade em mecanismos de busca ou sistemas de IA.',
                 'Crie o(s) arquivo(s) na raiz do site, resumindo em Markdown quem é a empresa, serviços e páginas principais, com links reais.',

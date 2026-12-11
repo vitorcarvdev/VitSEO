@@ -277,7 +277,7 @@ test('WhatsApp não vira página Sobre', function () use ($eeat): void {
     check(str_contains((string) $positive['data']['pages']['about']['url'], '/sobre'), 'evidência sem a URL /sobre');
 });
 
-test('ausência de llms.txt não é erro crítico', function () use ($scores): void {
+test('ausência de llms.txt é corrigível pela IA', function () use ($scores): void {
     $url = 'https://exemplo.com.br/pagina';
     $html = '<html><body><main><h1>Página</h1><p>Conteúdo rastreável da página de exemplo.</p></main></body></html>';
     $map = [];
@@ -291,10 +291,11 @@ test('ausência de llms.txt não é erro crítico', function () use ($scores): v
     }
     $llms = find_title($result['findings'], 'llms');
     check($llms instanceof Finding, 'llms.txt ausente não foi registrado');
-    check($llms->severity === 'informativo', 'llms.txt ausente não ficou informativo');
-    check($llms->classification === 'informativo', 'classificação de llms incorreta');
+    check($llms->severity === 'melhoria', 'llms.txt ausente deveria ser Melhoria');
+    check($llms->classification === 'recomendacao', 'classificação de llms incorreta');
     check(str_contains($llms->explanation, 'não comprova'), 'explicação não limita o significado da ausência');
-    check($scores->calculate([$llms])['score'] === 10.0, 'ausência de llms reduziu a nota');
+    check(in_array('llms.txt e llms-full.txt não encontrados', array_map(static fn (Finding $f): string => $f->title, ReportUi::actionableFindings([$llms])), true), 'llms.txt ausente não entrou no prompt da IA');
+    check($scores->calculate([$llms])['score'] === 9.9, 'ausência de llms deveria reduzir a nota em 0,1');
 });
 
 test('localhost, IP privado e protocolos são bloqueados', function (): void {
@@ -757,7 +758,7 @@ test('PageSpeed: scripts de medição e terceiros (inclusive pelo conteúdo) nun
     check($m instanceof Finding && $m->severity === 'melhoria', 'JS próprio de 80 KB deveria ser Melhoria');
 });
 
-test('PageSpeed: oportunidades pequenas, refluxo forçado e LCP bom não geram alerta', function (): void {
+test('PageSpeed: oportunidades pequenas não alertam; LCP bom não impede a correção', function (): void {
     $slow = ['largest-contentful-paint' => ['score' => 0.5, 'numericValue' => 3500]];
     $fast = ['largest-contentful-paint' => ['score' => 0.9, 'numericValue' => 2000]];
     $blocking = static fn (int $ms): array => ['render-blocking-resources' => ['score' => 0.4, 'scoreDisplayMode' => 'metricSavings', 'title' => 'Bloqueio', 'details' => ['overallSavingsMs' => $ms, 'items' => [['url' => 'https://exemplo.com.br/a.css', 'wastedMs' => $ms]]]]];
@@ -770,8 +771,8 @@ test('PageSpeed: oportunidades pequenas, refluxo forçado e LCP bom não geram a
     check($i instanceof Finding && $i->severity === 'importante', 'economia de 1,3 s deveria ser Importante');
 
     $demoted = find_title(ps_result($fast + $blocking(1300), $refsBlocking)['findings'], 'Eliminar recursos');
-    check($demoted instanceof Finding && $demoted->severity === 'informativo', 'com LCP bom a oportunidade deveria virar Informativo');
-    check(!in_array('Eliminar recursos que bloqueiam a renderização', array_map(static fn (Finding $f): string => $f->title, ReportUi::actionableFindings([$demoted])), true), 'informativo entrou no prompt');
+    check($demoted instanceof Finding && $demoted->severity === 'importante', 'com LCP bom a economia de 1,3 s ainda deveria ser Importante');
+    check(find_title(ReportUi::actionableFindings([$demoted]), 'Eliminar recursos') instanceof Finding, 'LCP bom não deveria impedir a correção pela IA');
 
     $reflowRefs = [['id' => 'forced-reflow-insight', 'group' => 'insights']];
     $reflow = static fn (array $details): array => ['forced-reflow-insight' => ['score' => 0.3, 'scoreDisplayMode' => 'metricSavings', 'title' => 'Refluxo', 'details' => $details]];
