@@ -632,11 +632,6 @@ final class PageSpeedAnalyzer
     private function withFinding(array $row, string $severity, string $title, string $id, array $own, int $bytes, float $ms, int $thirdCount, bool $fixable, bool $layoutReview, bool $lcpOk, string $explanation = ''): array
     {
         $classification = 'comprovado';
-        if ($lcpOk) {
-            // LCP dentro da faixa boa: a velocidade percebida está ok, então vira dado, não alerta.
-            $severity = 'informativo';
-            $classification = 'informativo';
-        }
 
         $evidence = $title . ($row['display'] !== '' ? ': ' . $row['display'] : '') . '.';
         if ($ms > 0) {
@@ -660,10 +655,10 @@ final class PageSpeedAnalyzer
             $evidence .= "\n" . $thirdCount . ' recurso(s) de medição/anúncio/terceiros foram omitidos (veja "Scripts de terceiros" na aba Velocidade).';
         }
         if ($lcpOk) {
-            $evidence .= "\nO LCP está na faixa boa; por isso este item é apenas informativo.";
+            $evidence .= "\nO LCP está na faixa boa; a correção é uma melhoria preventiva, não uma urgência.";
         }
 
-        $row['status'] = $lcpOk ? 'informativo' : 'alerta';
+        $row['status'] = 'alerta';
         $row['severity'] = $severity;
         $row['finding'] = new Finding(
             $title,
